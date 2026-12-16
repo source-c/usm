@@ -131,7 +131,7 @@ func (t *TOTP) Show(ctx context.Context, w fyne.Window) []fyne.CanvasObject {
 		v, _ := totp.Get()
 		fyne.CurrentApp().Clipboard().SetContent(v)
 		fyne.CurrentApp().SendNotification(&fyne.Notification{
-			Title:   "USM",
+			Title:   AppTitle,
 			Content: "2FA key copied",
 		})
 	})

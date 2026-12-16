@@ -71,7 +71,7 @@ func (iw *passwordItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Win
 
 	passwordActionMenu := []*fyne.MenuItem{
 		{
-			Label: "Generate",
+			Label: labelGenerate,
 			Icon:  icon.KeyOutlinedIconThemed,
 			Action: func() {
 				pg := NewPasswordGenerator(key, preferences.Password)
@@ -79,13 +79,13 @@ func (iw *passwordItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Win
 			},
 		},
 		{
-			Label: "Copy",
+			Label: labelCopy,
 			Icon:  theme.ContentCopyIcon(),
 			Action: func() {
 				fyne.CurrentApp().Clipboard().SetContent(passwordEntry.Text)
 				fyne.CurrentApp().SendNotification(&fyne.Notification{
-					Title:   "USM",
-					Content: "Password copied to clipboard",
+					Title:   AppTitle,
+					Content: msgPasswordCopied,
 				})
 			},
 		},
@@ -110,7 +110,7 @@ func (iw *passwordItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Win
 func (iw *passwordItemWidget) Show(ctx context.Context, w fyne.Window) fyne.CanvasObject {
 	obj := titleRow(iw.Icon(), iw.item.Name)
 	if iw.item.Value != "" {
-		obj = append(obj, rowWithAction("Password", iw.item.Value, rowActionOptions{widgetType: "password", copy: true}, w)...)
+		obj = append(obj, rowWithAction("Password", iw.item.Value, rowActionOptions{widgetType: widgetTypePassword, copy: true}, w)...)
 	}
 	if iw.item.Note.Value != "" {
 		obj = append(obj, rowWithAction("Note", iw.item.Note.Value, rowActionOptions{copy: true}, w)...)

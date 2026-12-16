@@ -29,6 +29,19 @@ const (
 	AppTitle = "USM"
 )
 
+// Labels, messages and widget types shared across the UI
+const (
+	labelCopy          = "Copy"
+	labelDisabled      = "Disabled"
+	labelExport        = "Export"
+	labelGenerate      = "Generate"
+	labelRelaxed       = "Relaxed"
+	labelStrict        = "Strict"
+	msgPasswordCopied  = "Password copied to clipboard"
+	widgetTypePassword = "password"
+	widgetTypeURL      = "url"
+)
+
 // maxWorkers represents the max number of workers to use in parallel processing
 var maxWorkers = runtime.NumCPU()
 
@@ -427,7 +440,7 @@ func (a *app) showCurrentVaultView() {
 }
 
 func (a *app) setWindowTitle() {
-	title := "USM"
+	title := AppTitle
 	if a.vault != nil {
 		title = a.vault.Name + " - " + title
 	}

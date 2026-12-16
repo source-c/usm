@@ -18,7 +18,7 @@ func TestManager(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 
 	// Create manager
-	manager, err := NewManager(tmpDir)
+	manager, err := NewManager(tmpDir, prepareTestSigner(t, tmpDir))
 	require.NoError(t, err)
 	require.NotNil(t, manager)
 

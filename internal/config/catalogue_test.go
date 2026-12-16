@@ -16,7 +16,7 @@ func TestCatalogueManager_StoreAndLoad(t *testing.T) {
 	require.NoError(t, err)
 	defer os.RemoveAll(tmpDir)
 
-	cm, err := NewCatalogueManager(tmpDir)
+	cm, err := NewCatalogueManager(tmpDir, prepareTestSigner(t, tmpDir))
 	require.NoError(t, err)
 
 	ctx := context.Background()
@@ -62,7 +62,7 @@ func TestCatalogueManager_MigrateFromLegacy(t *testing.T) {
 	require.NoError(t, err)
 	defer os.RemoveAll(tmpDir)
 
-	cm, err := NewCatalogueManager(tmpDir)
+	cm, err := NewCatalogueManager(tmpDir, prepareTestSigner(t, tmpDir))
 	require.NoError(t, err)
 
 	ctx := context.Background()

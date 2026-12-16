@@ -16,7 +16,7 @@ import (
 func TestManager_LegacyViracochanV011DataRemainsReadableAndExtendable(t *testing.T) {
 	root := copyFixtureTree(t, filepath.Join("testdata", "viracochan-v0.1.1-app"))
 
-	manager, err := NewManager(root)
+	manager, err := NewManager(root, prepareTestSigner(t, root))
 	require.NoError(t, err)
 
 	ctx := context.Background()
@@ -55,7 +55,7 @@ func TestManager_LegacyViracochanV011DataRemainsReadableAndExtendable(t *testing
 func TestCatalogueManager_LegacyViracochanV011DataRemainsReadableAndExtendable(t *testing.T) {
 	root := copyFixtureTree(t, filepath.Join("testdata", "viracochan-v0.1.1-catalogue"))
 
-	manager, err := NewCatalogueManager(root)
+	manager, err := NewCatalogueManager(root, prepareTestSigner(t, root))
 	require.NoError(t, err)
 
 	ctx := context.Background()

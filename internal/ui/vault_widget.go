@@ -67,6 +67,9 @@ func (uw *unlockerVaultWidget) unlock() {
 
 	stopAct()
 	uw.app.showCurrentVaultView()
+
+	// Offer to move a vault created by an earlier version to a post-quantum key
+	uw.app.offerVaultKeyUpgrade(vault, password)
 }
 
 // NewUnlockerVaultWidget creates a new unlockerVaultWidget

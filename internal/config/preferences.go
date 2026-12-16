@@ -6,6 +6,13 @@ import (
 	"apps.z7.ai/usm/internal/usm"
 )
 
+// JSON keys shared by the password length preference sections
+const (
+	keyDefaultLength = "default_length"
+	keyMaxLength     = "max_length"
+	keyMinLength     = "min_length"
+)
+
 // newDefaultPreferences creates default preferences
 // ATTN: This duplicates logic from usm package to maintain separation
 func (m *Manager) newDefaultPreferences() *usm.Preferences {
@@ -66,42 +73,42 @@ func (m *Manager) extractPreferences(data map[string]interface{}) *usm.Preferenc
 	if pw, ok := data["password"].(map[string]interface{}); ok {
 		// Passphrase
 		if pp, ok := pw["passphrase"].(map[string]interface{}); ok {
-			if v, ok := pp["default_length"].(float64); ok {
+			if v, ok := pp[keyDefaultLength].(float64); ok {
 				prefs.Password.Passphrase.DefaultLength = int(v)
 			}
-			if v, ok := pp["max_length"].(float64); ok {
+			if v, ok := pp[keyMaxLength].(float64); ok {
 				prefs.Password.Passphrase.MaxLength = int(v)
 			}
-			if v, ok := pp["min_length"].(float64); ok {
+			if v, ok := pp[keyMinLength].(float64); ok {
 				prefs.Password.Passphrase.MinLength = int(v)
 			}
 		}
 
 		// Pin
 		if pin, ok := pw["pin"].(map[string]interface{}); ok {
-			if v, ok := pin["default_length"].(float64); ok {
+			if v, ok := pin[keyDefaultLength].(float64); ok {
 				prefs.Password.Pin.DefaultLength = int(v)
 			}
-			if v, ok := pin["max_length"].(float64); ok {
+			if v, ok := pin[keyMaxLength].(float64); ok {
 				prefs.Password.Pin.MaxLength = int(v)
 			}
-			if v, ok := pin["min_length"].(float64); ok {
+			if v, ok := pin[keyMinLength].(float64); ok {
 				prefs.Password.Pin.MinLength = int(v)
 			}
 		}
 
 		// Random
 		if rnd, ok := pw["random"].(map[string]interface{}); ok {
-			if v, ok := rnd["default_length"].(float64); ok {
+			if v, ok := rnd[keyDefaultLength].(float64); ok {
 				prefs.Password.Random.DefaultLength = int(v)
 			}
 			if v, ok := rnd["default_format"].(float64); ok {
 				prefs.Password.Random.DefaultFormat = usm.Format(int(v))
 			}
-			if v, ok := rnd["max_length"].(float64); ok {
+			if v, ok := rnd[keyMaxLength].(float64); ok {
 				prefs.Password.Random.MaxLength = int(v)
 			}
-			if v, ok := rnd["min_length"].(float64); ok {
+			if v, ok := rnd[keyMinLength].(float64); ok {
 				prefs.Password.Random.MinLength = int(v)
 			}
 		}
@@ -152,20 +159,20 @@ func (m *Manager) preferencesToMap(prefs *usm.Preferences) map[string]interface{
 		},
 		"password": map[string]interface{}{
 			"passphrase": map[string]interface{}{
-				"default_length": prefs.Password.Passphrase.DefaultLength,
-				"max_length":     prefs.Password.Passphrase.MaxLength,
-				"min_length":     prefs.Password.Passphrase.MinLength,
+				keyDefaultLength: prefs.Password.Passphrase.DefaultLength,
+				keyMaxLength:     prefs.Password.Passphrase.MaxLength,
+				keyMinLength:     prefs.Password.Passphrase.MinLength,
 			},
 			"pin": map[string]interface{}{
-				"default_length": prefs.Password.Pin.DefaultLength,
-				"max_length":     prefs.Password.Pin.MaxLength,
-				"min_length":     prefs.Password.Pin.MinLength,
+				keyDefaultLength: prefs.Password.Pin.DefaultLength,
+				keyMaxLength:     prefs.Password.Pin.MaxLength,
+				keyMinLength:     prefs.Password.Pin.MinLength,
 			},
 			"random": map[string]interface{}{
-				"default_length": prefs.Password.Random.DefaultLength,
+				keyDefaultLength: prefs.Password.Random.DefaultLength,
 				"default_format": int(prefs.Password.Random.DefaultFormat),
-				"max_length":     prefs.Password.Random.MaxLength,
-				"min_length":     prefs.Password.Random.MinLength,
+				keyMaxLength:     prefs.Password.Random.MaxLength,
+				keyMinLength:     prefs.Password.Random.MinLength,
 			},
 		},
 		"totp": map[string]interface{}{

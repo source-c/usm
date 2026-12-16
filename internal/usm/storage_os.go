@@ -252,6 +252,34 @@ func (s *OSStorage) Vaults() ([]string, error) {
 
 // ChangeVaultPassword re-encrypts all vault contents using a newly generated key protected by newPassword
 func (s *OSStorage) ChangeVaultPassword(vault *Vault, oldPassword string, newPassword string) (*Vault, error) {
+	if newPassword == "" {
+		return nil, errors.New("new password cannot be empty")
+	}
+	if oldPassword == newPassword {
+		return nil, errors.New("new password must differ from the old password")
+	}
+
+	return s.rekeyVault(vault, oldPassword, newPassword, true)
+}
+
+// UpgradeVaultKey re-encrypts all vault contents using a newly generated post-quantum key protected by
+// the same password. A vault whose key is already post-quantum is returned unchanged.
+//
+// ATTN: no backup of the previous generation is kept, as it would leave a copy of the vault encrypted
+// with the pre-quantum key on disk. If that copy cannot be removed, the upgraded vault is returned
+// together with ErrBackupNotRemoved.
+func (s *OSStorage) UpgradeVaultKey(vault *Vault, password string) (*Vault, error) {
+	if vault != nil && vault.Key() != nil && vault.Key().PostQuantum() {
+		return vault, nil
+	}
+
+	return s.rekeyVault(vault, password, password, false)
+}
+
+// rekeyVault re-encrypts all vault contents using a newly generated key protected by newPassword.
+// With keepBackup the previous generation of the vault is kept as a backup next to it, otherwise it
+// is removed once the new generation is stored.
+func (s *OSStorage) rekeyVault(vault *Vault, oldPassword string, newPassword string, keepBackup bool) (*Vault, error) {
 	if vault == nil {
 		return nil, errors.New("vault cannot be nil")
 	}
@@ -259,10 +287,7 @@ func (s *OSStorage) ChangeVaultPassword(vault *Vault, oldPassword string, newPas
 		return nil, errors.New("vault name cannot be empty")
 	}
 	if newPassword == "" {
-		return nil, errors.New("new password cannot be empty")
-	}
-	if oldPassword == newPassword {
-		return nil, errors.New("new password must differ from the old password")
+		return nil, errors.New("password cannot be empty")
 	}
 
 	// Ensure supplied old password is valid for the stored key
@@ -324,6 +349,14 @@ func (s *OSStorage) ChangeVaultPassword(vault *Vault, oldPassword string, newPas
 	if backupVersion > 1 {
 		oldBackupDir := fmt.Sprintf("%s.v%d", activeDir, backupVersion-1)
 		_ = os.RemoveAll(oldBackupDir)
+	}
+
+	if !keepBackup {
+		// ATTN: the backup is still encrypted with the previous key. The vault is already re-keyed at this
+		// point, so the new vault is returned together with the error.
+		if err := os.RemoveAll(backupDir); err != nil {
+			return newVault, fmt.Errorf("%w: %w", ErrBackupNotRemoved, err)
+		}
 	}
 
 	return newVault, nil

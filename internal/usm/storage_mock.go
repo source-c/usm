@@ -100,6 +100,8 @@ type VaultStorageMock struct {
 	OnVaults func() ([]string, error)
 	// ChangeVaultPassword re-encrypts the vault data using a newly generated key
 	OnChangeVaultPassword func(vault *Vault, oldPassword string, newPassword string) (*Vault, error)
+	// UpgradeVaultKey re-encrypts the vault data using a newly generated post-quantum key
+	OnUpgradeVaultKey func(vault *Vault, password string) (*Vault, error)
 }
 
 // CreateVault implements VaultStorage.
@@ -164,6 +166,14 @@ func (c *VaultStorageMock) ChangeVaultPassword(vault *Vault, oldPassword string,
 		return nil, ErrCallbackRequired
 	}
 	return c.OnChangeVaultPassword(vault, oldPassword, newPassword)
+}
+
+// UpgradeVaultKey implements VaultStorage.
+func (c *VaultStorageMock) UpgradeVaultKey(vault *Vault, password string) (*Vault, error) {
+	if c.OnUpgradeVaultKey == nil {
+		return nil, ErrCallbackRequired
+	}
+	return c.OnUpgradeVaultKey(vault, password)
 }
 
 type ItemStorageMock struct {

@@ -5,6 +5,7 @@ import (
 	"log"
 	"strconv"
 
+	"apps.z7.ai/usm/internal/config"
 	"apps.z7.ai/usm/internal/usm"
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -39,7 +40,7 @@ func (a *app) storePreferences() {
 }
 
 func (a *app) makeFaviconDownloaderPreferencesCard() fyne.CanvasObject {
-	checkbox := widget.NewCheck("Disabled", func(disabled bool) {
+	checkbox := widget.NewCheck(labelDisabled, func(disabled bool) {
 		a.state.Preferences.FaviconDownloader.Disabled = disabled
 		a.storePreferences()
 	})
@@ -222,16 +223,16 @@ func (a *app) makeToolbarPreferencesCard() fyne.CanvasObject {
 }
 
 func (a *app) makeSyncPreferencesCard() fyne.CanvasObject {
-	modeOptions := []string{"Disabled", "Relaxed", "Strict"}
+	modeOptions := []string{labelDisabled, labelRelaxed, labelStrict}
 	modeMap := map[string]string{
-		"Disabled": usm.SyncModeDisabled,
-		"Relaxed":  usm.SyncModeRelaxed,
-		"Strict":   usm.SyncModeStrict,
+		labelDisabled: usm.SyncModeDisabled,
+		labelRelaxed:  usm.SyncModeRelaxed,
+		labelStrict:   usm.SyncModeStrict,
 	}
 	reverseMap := map[string]string{
-		usm.SyncModeDisabled: "Disabled",
-		usm.SyncModeRelaxed:  "Relaxed",
-		usm.SyncModeStrict:   "Strict",
+		usm.SyncModeDisabled: labelDisabled,
+		usm.SyncModeRelaxed:  labelRelaxed,
+		usm.SyncModeStrict:   labelStrict,
 	}
 
 	discoveryBtn := widget.NewButton("Open Discovery", func() {
@@ -270,12 +271,22 @@ func (a *app) applySyncMode(mode string, discoveryBtn *widget.Button) {
 	enabled := mode == usm.SyncModeRelaxed || mode == usm.SyncModeStrict
 
 	if enabled && (a.syncService == nil || !a.syncService.IsRunning()) {
+		// ATTN: sync started from preferences must use the signed catalogue chain exactly like sync
+		// started at launch. If the chain cannot be trusted, sync stays off.
+		catMgr, err := config.OpenCatalogueManager(context.Background(), a.storage, a.state)
+		if err != nil {
+			log.Println("Could not open the vault catalogue chain:", err)
+			dialog.ShowError(err, a.win)
+			return
+		}
+
 		svc, err := usmsync.NewService(usmsync.ServiceConfig{
 			PeerKeyPath:      a.storage.PeerKeyPath(),
 			TrustedPeersPath: a.storage.TrustedPeersPath(),
 			StorageRoot:      a.storage.Root(),
 			SyncMode:         mode,
 			Storage:          a.storage,
+			CatalogueMgr:     catMgr,
 		})
 		if err != nil {
 			log.Println("Could not create sync service:", err)

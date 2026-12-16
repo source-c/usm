@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -30,6 +31,13 @@ const (
 	peerKeyFileName      = "peer.key"
 	trustedPeersFileName = "trusted_peers.json"
 )
+
+// ErrBackupNotRemoved is returned when a vault was re-keyed but the previous generation, still
+// encrypted with the old key, could not be removed from disk.
+var ErrBackupNotRemoved = errors.New("the previous vault generation could not be removed")
+
+// PeerKeyFileName is the name of the device identity key file inside the storage root
+const PeerKeyFileName = peerKeyFileName
 
 type Storage interface {
 	Root() string
@@ -66,6 +74,10 @@ type VaultStorage interface {
 	Vaults() ([]string, error)
 	// ChangeVaultPassword re-encrypts the vault data using a newly generated key derived from the provided password
 	ChangeVaultPassword(vault *Vault, oldPassword string, newPassword string) (*Vault, error)
+	// UpgradeVaultKey re-encrypts the vault data using a newly generated post-quantum key protected by the same password.
+	// and removes the previous generation. A vault whose key is already post-quantum is returned unchanged.
+	// If the previous generation cannot be removed, the upgraded vault is returned together with ErrBackupNotRemoved
+	UpgradeVaultKey(vault *Vault, password string) (*Vault, error)
 }
 
 type ItemStorage interface {

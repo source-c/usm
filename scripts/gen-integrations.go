@@ -25,6 +25,9 @@ type Config struct {
 	MinOSVersion  string
 }
 
+// binaryName is the executable name, also used as the icon name
+const binaryName = "usm"
+
 func main() {
 	var (
 		outputDir   = flag.String("output", "build/integrations", "Output directory for generated integration files")
@@ -44,13 +47,13 @@ func main() {
 
 	config := Config{
 		AppName:       "USM",
-		BinaryName:    "usm",
+		BinaryName:    binaryName,
 		Description:   "Simple, modern and privacy-focused secrets manager",
 		Version:       *version,
 		ShortVersion:  marketingVersion,
 		BundleVersion: marketingVersion,
 		InstallPath:   *installPath,
-		IconName:      "usm",
+		IconName:      binaryName,
 		BundleID:      "ai.z7.apps.usm",
 		Signature:     "USM!",
 		MinOSVersion:  "10.15",

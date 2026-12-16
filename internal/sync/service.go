@@ -13,13 +13,12 @@ import (
 	"time"
 
 	"apps.z7.ai/usm/internal/config"
+	"apps.z7.ai/usm/internal/identity"
 	"apps.z7.ai/usm/internal/usm"
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/p2p/discovery/mdns"
-
-	libp2p "github.com/libp2p/go-libp2p"
 )
 
 // ServiceConfig holds the configuration for the sync service
@@ -108,16 +107,13 @@ func (s *Service) Start(_ context.Context) error {
 	}
 
 	// Load or create Ed25519 identity
-	priv, err := LoadOrCreateIdentity(s.config.PeerKeyPath)
+	priv, err := identity.LoadOrCreate(s.config.PeerKeyPath)
 	if err != nil {
 		return fmt.Errorf("could not load peer identity: %w", err)
 	}
 
-	// Create libp2p host — local TCP only, no relay, no DHT
-	h, err := libp2p.New(
-		libp2p.Identity(priv),
-		libp2p.ListenAddrStrings("/ip4/0.0.0.0/tcp/0"),
-	)
+	// Create libp2p host — local TCP only, post-quantum key exchange only, no DHT
+	h, err := newHost(priv)
 	if err != nil {
 		return fmt.Errorf("could not create libp2p host: %w", err)
 	}

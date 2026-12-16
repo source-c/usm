@@ -74,7 +74,7 @@ func (iw *sshItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window) 
 
 	passphraseActionMenu := []*fyne.MenuItem{
 		{
-			Label: "Generate",
+			Label: labelGenerate,
 			Icon:  icon.KeyOutlinedIconThemed,
 			Action: func() {
 				pg := NewPasswordGenerator(key, preferences.Password)
@@ -82,12 +82,12 @@ func (iw *sshItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window) 
 			},
 		},
 		{
-			Label: "Copy",
+			Label: labelCopy,
 			Icon:  theme.ContentCopyIcon(),
 			Action: func() {
 				fyne.CurrentApp().Clipboard().SetContent(passphraseEntry.Text)
 				fyne.CurrentApp().SendNotification(&fyne.Notification{
-					Title:   "USM",
+					Title:   AppTitle,
 					Content: "Passphrase copied to clipboard",
 				})
 			},
@@ -103,18 +103,18 @@ func (iw *sshItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window) 
 
 	publicKeyActionMenu := []*fyne.MenuItem{
 		{
-			Label: "Copy",
+			Label: labelCopy,
 			Icon:  theme.ContentCopyIcon(),
 			Action: func() {
 				fyne.CurrentApp().Clipboard().SetContent(publicKeyEntry.Text)
 				fyne.CurrentApp().SendNotification(&fyne.Notification{
-					Title:   "USM",
+					Title:   AppTitle,
 					Content: "Public Key copied to clipboard",
 				})
 			},
 		},
 		{
-			Label: "Export",
+			Label: labelExport,
 			Icon:  icon.DownloadOutlinedIconThemed,
 			Action: func() {
 				d := dialog.NewFileSave(func(uc fyne.URIWriteCloser, err error) {
@@ -155,7 +155,7 @@ func (iw *sshItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window) 
 
 	privateKeyActionMenu := []*fyne.MenuItem{
 		{
-			Label: "Generate",
+			Label: labelGenerate,
 			Icon:  icon.KeyOutlinedIconThemed,
 			Action: func() {
 				sk, err := sshkey.GenerateKey()
@@ -169,12 +169,12 @@ func (iw *sshItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window) 
 			},
 		},
 		{
-			Label: "Copy",
+			Label: labelCopy,
 			Icon:  theme.ContentCopyIcon(),
 			Action: func() {
 				fyne.CurrentApp().Clipboard().SetContent(privateKeyEntry.Text)
 				fyne.CurrentApp().SendNotification(&fyne.Notification{
-					Title:   "USM",
+					Title:   AppTitle,
 					Content: "Private Key copied to clipboard",
 				})
 			},
@@ -228,7 +228,7 @@ func (iw *sshItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window) 
 			},
 		},
 		{
-			Label: "Export",
+			Label: labelExport,
 			Icon:  icon.DownloadOutlinedIconThemed,
 			Action: func() {
 				d := dialog.NewFileSave(func(uc fyne.URIWriteCloser, err error) {
@@ -299,7 +299,7 @@ func (iw *sshItemWidget) Show(ctx context.Context, w fyne.Window) fyne.CanvasObj
 	obj := titleRow(iw.Icon(), iw.item.Name)
 	obj = append(obj, rowWithAction("Private Key", iw.item.PrivateKey, rowActionOptions{copy: true, ellipsis: 64, export: iw.item.Name}, w)...)
 	if iw.item.Passphrase != nil && iw.item.Passphrase.Value != "" {
-		obj = append(obj, rowWithAction("Passphrase", iw.item.Passphrase.Value, rowActionOptions{widgetType: "password", copy: true}, w)...)
+		obj = append(obj, rowWithAction("Passphrase", iw.item.Passphrase.Value, rowActionOptions{widgetType: widgetTypePassword, copy: true}, w)...)
 	}
 	if iw.item.Comment != "" {
 		obj = append(obj, rowWithAction("Comment", iw.item.Comment, rowActionOptions{copy: true}, w)...)

@@ -3,7 +3,6 @@ package config
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 
 	"apps.z7.ai/usm/internal/usm"
 )
@@ -13,12 +12,18 @@ type StorageAdapter struct {
 	manager *Manager
 }
 
-// NewStorageAdapter creates a new storage adapter
+// NewStorageAdapter creates a new storage adapter. The signing keys are derived from the device
+// identity (peer.key) in the storage root, which is created on first use.
 func NewStorageAdapter(storagePath string) (*StorageAdapter, error) {
 	// Create config directory for Viracochan
-	configPath := filepath.Join(storagePath, "config")
+	configPath := ConfigDir(storagePath)
 
-	manager, err := NewManager(configPath)
+	signer, err := PrepareSigner(context.Background(), PeerKeyPath(storagePath), configPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to prepare config signer: %w", err)
+	}
+
+	manager, err := NewManager(configPath, signer)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create config manager: %w", err)
 	}

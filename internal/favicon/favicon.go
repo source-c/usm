@@ -29,6 +29,8 @@ const (
 	sniffDataLen      = 512
 	svgMimeType       = "image/svg+xml"
 	svgExtension      = "svg"
+	icoMimeType       = "image/x-icon"
+	iconRel           = "icon"
 )
 
 type Options struct {
@@ -91,7 +93,7 @@ func downloadFavicon(ctx context.Context, client *http.Client, faviconURL string
 	case svgMimeType:
 		b, err := io.ReadAll(r)
 		return b, svgExtension, err
-	case "image/x-icon", "image/vnd.microsoft.icon":
+	case icoMimeType, "image/vnd.microsoft.icon":
 		images, err := ico.DecodeAll(r)
 		if err == nil {
 			img = findBetterSizeFromImages(images)
@@ -164,9 +166,9 @@ func findFavicon(ctx context.Context, client *http.Client, u *url.URL) (*favicon
 	if len(favicons) == 0 {
 		fallback := &faviconData{
 			href: "/favicon.ico",
-			rel:  "icon",
+			rel:  iconRel,
 			size: 0,
-			mime: "image/x-icon",
+			mime: icoMimeType,
 		}
 		return fallback, nil
 	}
@@ -237,7 +239,7 @@ Loop:
 		switch attr.Key {
 		case "rel":
 			switch attr.Val {
-			case "icon", "shortcut icon", "apple-touch-icon":
+			case iconRel, "shortcut icon", "apple-touch-icon":
 				rel = attr.Val
 			default:
 				break Loop

@@ -3,7 +3,9 @@ package config
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"apps.z7.ai/usm/internal/usm"
@@ -14,28 +16,17 @@ import (
 // using Viracochan for integrity, versioning, and journaling
 type Manager struct {
 	vcManager *viracochan.Manager
-	storage   viracochan.Storage
 }
 
-// NewManager creates a new configuration manager
-func NewManager(storagePath string) (*Manager, error) {
-	// Create file-based storage for Viracochan
-	storage, err := viracochan.NewFileStorage(storagePath)
+// NewManager creates a new configuration manager. Every version is signed with the given hybrid
+// (post-quantum) signer, and versions not signed by it are rejected on read. See PrepareSigner.
+func NewManager(storagePath string, signer *viracochan.Signer) (*Manager, error) {
+	vcManager, err := newSecuredVCManager(storagePath, signer)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create viracochan storage: %w", err)
+		return nil, err
 	}
 
-	// Create Viracochan manager without signing for now
-	// ATTN: Signing can be enabled later for authentication
-	vcManager, err := viracochan.NewManager(storage)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create viracochan manager: %w", err)
-	}
-
-	return &Manager{
-		vcManager: vcManager,
-		storage:   storage,
-	}, nil
+	return &Manager{vcManager: vcManager}, nil
 }
 
 // LoadAppState loads the current application state with preferences
@@ -43,7 +34,11 @@ func (m *Manager) LoadAppState(ctx context.Context) (*usm.AppState, error) {
 	// Try to get the latest version of app-state config
 	cfg, err := m.vcManager.GetLatest(ctx, "app-state")
 	if err != nil {
-		// If no config exists, return default state
+		// ATTN: only a missing config falls back to defaults. A config that exists but fails its
+		// integrity or signature checks must surface as an error, not be silently replaced.
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("failed to load app state: %w", err)
+		}
 		return &usm.AppState{
 			Modified:    time.Now().UTC(),
 			Preferences: m.newDefaultPreferences(),
@@ -167,6 +162,13 @@ func (m *Manager) appStateToContent(appState *usm.AppState) map[string]interface
 // configExists checks if a configuration exists
 func (m *Manager) configExists(ctx context.Context, id string) (bool, error) {
 	_, err := m.vcManager.GetLatest(ctx, id)
-	// ATTN: Following the demo pattern - any error means config doesn't exist
-	return err == nil, nil
+	if err == nil {
+		return true, nil
+	}
+	// ATTN: only a missing config means "does not exist". Integrity and signature failures are
+	// reported, so that a damaged or tampered chain is never treated as an empty one.
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return false, err
 }

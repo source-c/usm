@@ -112,7 +112,7 @@ func rowWithAction(label string, text string, opts rowActionOptions, w fyne.Wind
 
 	if opts.copy {
 		action := &fyne.MenuItem{
-			Label:  "Copy",
+			Label:  labelCopy,
 			Icon:   theme.ContentCopyIcon(),
 			Action: copyAction(label, text, w),
 		}
@@ -121,7 +121,7 @@ func rowWithAction(label string, text string, opts rowActionOptions, w fyne.Wind
 
 	if opts.export != "" {
 		action := &fyne.MenuItem{
-			Label:  "Export",
+			Label:  labelExport,
 			Icon:   icon.DownloadOutlinedIconThemed,
 			Action: exportAction(opts.export, []byte(text), w),
 		}
@@ -130,9 +130,9 @@ func rowWithAction(label string, text string, opts rowActionOptions, w fyne.Wind
 
 	var v fyne.CanvasObject
 	switch opts.widgetType {
-	case "password":
+	case widgetTypePassword:
 		v = usmwidget.NewPasswordRevealer(text)
-	case "url":
+	case widgetTypeURL:
 		u, err := url.Parse(text)
 		if err == nil && strings.HasPrefix(u.Scheme, "http") {
 			v = widget.NewHyperlink(text, u)
@@ -199,7 +199,7 @@ func copyAction(label string, text string, w fyne.Window) func() {
 		cb := fyne.CurrentApp().Clipboard()
 		cb.SetContent(text)
 		fyne.CurrentApp().SendNotification(&fyne.Notification{
-			Title:   "USM",
+			Title:   AppTitle,
 			Content: fmt.Sprintf("%s copied", label),
 		})
 		// Auto-clear clipboard after timeout if content hasn't changed

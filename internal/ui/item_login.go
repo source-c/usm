@@ -121,7 +121,7 @@ func (iw *loginItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window
 
 	passwordActionMenu := []*fyne.MenuItem{
 		{
-			Label: "Generate",
+			Label: labelGenerate,
 			Icon:  icon.KeyOutlinedIconThemed,
 			Action: func() {
 				pg := NewPasswordGenerator(key, preferences.Password)
@@ -129,13 +129,13 @@ func (iw *loginItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window
 			},
 		},
 		{
-			Label: "Copy",
+			Label: labelCopy,
 			Icon:  theme.ContentCopyIcon(),
 			Action: func() {
 				fyne.CurrentApp().Clipboard().SetContent(passwordEntry.Text)
 				fyne.CurrentApp().SendNotification(&fyne.Notification{
-					Title:   "USM",
-					Content: "Password copied to clipboard",
+					Title:   AppTitle,
+					Content: msgPasswordCopied,
 				})
 			},
 		},
@@ -168,13 +168,13 @@ func (iw *loginItemWidget) Edit(ctx context.Context, key *usm.Key, w fyne.Window
 func (iw *loginItemWidget) Show(ctx context.Context, w fyne.Window) fyne.CanvasObject {
 	obj := titleRow(iw.Icon(), iw.item.Name)
 	if iw.item.URL != nil {
-		obj = append(obj, rowWithAction("Website", iw.item.URL.String(), rowActionOptions{widgetType: "url", copy: true}, w)...)
+		obj = append(obj, rowWithAction("Website", iw.item.URL.String(), rowActionOptions{widgetType: widgetTypeURL, copy: true}, w)...)
 	}
 	if iw.item.Username != "" {
 		obj = append(obj, rowWithAction("Username", iw.item.Username, rowActionOptions{copy: true}, w)...)
 	}
 	if iw.item.Password.Value != "" {
-		obj = append(obj, rowWithAction("Password", iw.item.Password.Value, rowActionOptions{widgetType: "password", copy: true}, w)...)
+		obj = append(obj, rowWithAction("Password", iw.item.Password.Value, rowActionOptions{widgetType: widgetTypePassword, copy: true}, w)...)
 	}
 	if iw.item.TOTP != nil && iw.item.TOTP.Secret != "" {
 		uiTOTP := &TOTP{TOTP: iw.item.TOTP}

@@ -234,7 +234,10 @@ func TestUpdateCatalogueAfterReceive_StoreError(t *testing.T) {
 func TestUpdateCatalogueAfterReceive_WithLegacyViracochanCatalogue(t *testing.T) {
 	root := copyConfigFixtureTree(t, filepath.Join("..", "config", "testdata", "viracochan-v0.1.1-catalogue"))
 
-	catMgr, err := config.NewCatalogueManager(root)
+	signer, err := config.PrepareSigner(context.Background(), filepath.Join(t.TempDir(), usm.PeerKeyFileName), root)
+	require.NoError(t, err)
+
+	catMgr, err := config.NewCatalogueManager(root, signer)
 	require.NoError(t, err)
 
 	remoteModified := time.Date(2025, 9, 2, 10, 0, 0, 0, time.UTC)

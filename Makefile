@@ -48,7 +48,7 @@ GO_TEST_FILES := `go list ./... | grep -v ./cmd | grep -v ./internal/storage | g
 .build-golangci-lint:
 	@if [ ! -f ./bin/golangci-lint ]; then \
     	echo "${GREEN}# Installing golangci-lint binary...${NOCOLOR}"; \
-        curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b ./bin; \
+        GOBIN=$(BIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0; \
     fi
 
 .build-govulncheck:

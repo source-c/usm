@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"runtime/debug"
@@ -50,8 +51,88 @@ type SecretMaker interface {
 	Secret(seeder Seeder) (string, error)
 }
 
+// hybridIdentityPrefix is the prefix of an encoded post-quantum (ML-KEM-768 + X25519) age identity
+const hybridIdentityPrefix = "AGE-SECRET-KEY-PQ-1"
+
+// Key is the age key of a vault.
+//
+// Keys created by this version are hybrid: they combine ML-KEM-768 (post-quantum) with X25519, so
+// data encrypted to them stays confidential even against an attacker with a quantum computer.
+// Keys of vaults created by earlier versions are X25519 only; they keep working and are replaced by
+// a hybrid key when the vault is re-keyed (see VaultStorage.UpgradeVaultKey and ChangeVaultPassword).
 type Key struct {
-	ageIdentity *age.X25519Identity
+	// hybrid is the post-quantum identity. It is set for every key created by this version
+	hybrid *age.HybridIdentity
+	// legacy is the X25519 identity of a vault created before post-quantum keys were introduced
+	legacy *age.X25519Identity
+}
+
+// newKey generates a new post-quantum hybrid key.
+func newKey() (*Key, error) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		return nil, err
+	}
+	return &Key{hybrid: identity}, nil
+}
+
+// keyFromIdentity wraps a parsed age identity of a supported type.
+func keyFromIdentity(identity age.Identity) (*Key, error) {
+	switch id := identity.(type) {
+	case *age.HybridIdentity:
+		return &Key{hybrid: id}, nil
+	case *age.X25519Identity:
+		return &Key{legacy: id}, nil
+	default:
+		return nil, fmt.Errorf("only *age.HybridIdentity and *age.X25519Identity are supported, got %T", identity)
+	}
+}
+
+// parseKey decodes a key from its age identity encoding.
+func parseKey(encoded string) (*Key, error) {
+	if strings.HasPrefix(encoded, hybridIdentityPrefix) {
+		identity, err := age.ParseHybridIdentity(encoded)
+		if err != nil {
+			return nil, err
+		}
+		return &Key{hybrid: identity}, nil
+	}
+
+	identity, err := age.ParseX25519Identity(encoded)
+	if err != nil {
+		return nil, err
+	}
+	return &Key{legacy: identity}, nil
+}
+
+// PostQuantum reports whether the key is a hybrid ML-KEM-768 + X25519 key. Data encrypted to a key
+// that is not post-quantum can be decrypted by whoever records it now and later breaks X25519.
+func (k *Key) PostQuantum() bool {
+	return k.hybrid != nil
+}
+
+// identity returns the age identity used to decrypt.
+func (k *Key) identity() age.Identity {
+	if k.hybrid != nil {
+		return k.hybrid
+	}
+	return k.legacy
+}
+
+// recipient returns the age recipient used to encrypt.
+func (k *Key) recipient() age.Recipient {
+	if k.hybrid != nil {
+		return k.hybrid.Recipient()
+	}
+	return k.legacy.Recipient()
+}
+
+// publicKey returns the encoded age recipient.
+func (k *Key) publicKey() string {
+	if k.hybrid != nil {
+		return k.hybrid.Recipient().String()
+	}
+	return k.legacy.Recipient().String()
 }
 
 // MakeOneTimeKey generates a one time age secret key.
@@ -61,26 +142,22 @@ func MakeOneTimeKey() (key *Key, err error) {
 		return fmt.Errorf("usm: makekey error: %w", err)
 	}
 
-	// Generate the age X25519 Identity
-	ageIdentity, ierr := age.GenerateX25519Identity()
-	if ierr != nil {
-		err = wrapErr(ierr)
-		return
+	key, err = newKey()
+	if err != nil {
+		return nil, wrapErr(err)
 	}
-	key = &Key{
-		ageIdentity: ageIdentity,
-	}
-	return
+	return key, nil
 }
 
-// MakeKey generates an age secret key. The key is encrypted to w and protect using the provided password
+// MakeKey generates a post-quantum hybrid age secret key. The key is encrypted to w and protected using the provided password
 func MakeKey(password string, w io.Writer) (key *Key, err error) {
 	wrapErr := func(err error) error {
 		return fmt.Errorf("usm: makekey error: %w", err)
 	}
 
-	// Generate the age X25519 Identity
-	ageIdentity, ierr := age.GenerateX25519Identity()
+	// ATTN: new keys are always hybrid (ML-KEM-768 + X25519). The key file itself is protected by
+	// scrypt and a symmetric cipher, which a quantum computer does not break.
+	newVaultKey, ierr := newKey()
 	if ierr != nil {
 		err = wrapErr(ierr)
 		return
@@ -108,8 +185,8 @@ func MakeKey(password string, w io.Writer) (key *Key, err error) {
 
 	data := &bytes.Buffer{}
 	fmt.Fprintf(data, "# created: %s\n", time.Now().UTC().Format(time.RFC3339))
-	fmt.Fprintf(data, "# public key: %s\n", ageIdentity.Recipient())
-	fmt.Fprintf(data, "%s\n", ageIdentity)
+	fmt.Fprintf(data, "# public key: %s\n", newVaultKey.publicKey())
+	fmt.Fprintf(data, "%s\n", newVaultKey)
 
 	_, err = e.Write(data.Bytes())
 	if err != nil {
@@ -122,9 +199,7 @@ func MakeKey(password string, w io.Writer) (key *Key, err error) {
 		return
 	}
 
-	key = &Key{
-		ageIdentity: ageIdentity,
-	}
+	key = newVaultKey
 	return
 }
 
@@ -147,7 +222,6 @@ func LoadKey(password string, r io.Reader) (key *Key, err error) {
 		return
 	}
 
-	// Generate the age X25519 Identity
 	ageIdentities, ierr := age.ParseIdentities(d)
 	if ierr != nil {
 		err = wrapErr(ierr)
@@ -159,14 +233,14 @@ func LoadKey(password string, r io.Reader) (key *Key, err error) {
 		return
 	}
 
-	ageIdentity, ok := ageIdentities[0].(*age.X25519Identity)
-	if !ok {
-		err = wrapErr(fmt.Errorf("only *age.X25519Identity are supported, got %T", ageIdentities[0]))
+	if len(ageIdentities) == 0 {
+		err = wrapErr(errors.New("no identity found in the key file"))
 		return
 	}
 
-	key = &Key{
-		ageIdentity: ageIdentity,
+	key, ierr = keyFromIdentity(ageIdentities[0])
+	if ierr != nil {
+		return nil, wrapErr(ierr)
 	}
 	return
 }
@@ -194,7 +268,7 @@ func (k *Key) Secret(seeder Seeder) (string, error) {
 	}
 
 	// decode the age identity to be used as secret for HKDF function
-	_, data, err := bech32.Decode(k.ageIdentity.String())
+	_, data, err := bech32.Decode(k.String())
 	if err != nil {
 		return "", fmt.Errorf("could not decode the age identity: %w", err)
 	}
@@ -237,23 +311,22 @@ func (k *Key) Secret(seeder Seeder) (string, error) {
 
 // Decrypt decrypts the message
 func (k *Key) Decrypt(src io.Reader) (io.Reader, error) {
-	return age.Decrypt(src, k.ageIdentity)
+	return age.Decrypt(src, k.identity())
 }
 
 // Encrypt a message
 func (k *Key) Encrypt(dst io.Writer) (io.WriteCloser, error) {
-	return age.Encrypt(dst, k.ageIdentity.Recipient())
+	return age.Encrypt(dst, k.recipient())
 }
 
 // Fingerprint returns a SHA256 hash for the public recipient used as key identifier
 func (k *Key) Fingerprint() string {
-	recipient := k.ageIdentity.Recipient().String()
-	hash := sha256.Sum256([]byte(recipient))
+	hash := sha256.Sum256([]byte(k.publicKey()))
 	return fmt.Sprintf("%x", hash)
 }
 
 func (k *Key) MarshalJSON() ([]byte, error) {
-	return json.Marshal(k.ageIdentity.String())
+	return json.Marshal(k.String())
 }
 
 func (k *Key) UnmarshalJSON(data []byte) error {
@@ -262,16 +335,20 @@ func (k *Key) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	ageIdentity, err := age.ParseX25519Identity(v)
+	parsed, err := parseKey(v)
 	if err != nil {
 		return err
 	}
-	k.ageIdentity = ageIdentity
+	*k = *parsed
 	return nil
 }
 
+// String returns the age identity encoding of the key. It is secret.
 func (k *Key) String() string {
-	return k.ageIdentity.String()
+	if k.hybrid != nil {
+		return k.hybrid.String()
+	}
+	return k.legacy.String()
 }
 
 // Version returns the USM's version

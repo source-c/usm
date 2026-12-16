@@ -112,42 +112,32 @@ func main() {
 	appState, loadErr := s.LoadAppState()
 	if loadErr == nil && appState.Preferences != nil && appState.Preferences.Sync.IsEnabled() {
 		// Create or migrate the Viracochan catalogue chain
-		var catMgr *config.CatalogueManager
-		cm, cmErr := config.NewCatalogueManager(config.ConfigDir(s.Root()))
+		catMgr, cmErr := config.OpenCatalogueManager(context.Background(), s, appState)
 		if cmErr != nil {
-			log.Println("Could not create catalogue manager:", cmErr)
+			// ATTN: fail closed. The catalogue chain drives sync negotiation, so when it cannot be
+			// signed or does not verify, sync stays off instead of falling back to unauthenticated
+			// catalogue data.
+			log.Println("Sync is disabled, the vault catalogue chain could not be trusted:", cmErr)
 		} else {
-			catMgr = cm
-			ctx := context.Background()
-			if err := catMgr.MigrateFromLegacy(ctx, appState.VaultCatalogue); err != nil {
-				log.Println("Could not migrate catalogue to Viracochan:", err)
+			var svcErr error
+			syncService, svcErr = usmsync.NewService(usmsync.ServiceConfig{
+				PeerKeyPath:      s.PeerKeyPath(),
+				TrustedPeersPath: s.TrustedPeersPath(),
+				StorageRoot:      s.Root(),
+				SyncMode:         appState.Preferences.Sync.Mode,
+				Storage:          s,
+				CatalogueMgr:     catMgr,
+			})
+			if svcErr != nil {
+				log.Println("Could not create sync service:", svcErr)
 			}
-			// ATTN: wire the Viracochan manager as a catalogue observer so that
-			// every local vault mutation (add/edit/delete item, password change)
-			// updates the chain. Without this, sync negotiation uses stale metadata.
-			if osStorage, ok := s.(*usm.OSStorage); ok {
-				osStorage.SetCatalogueObserver(catMgr)
+			if syncService != nil {
+				go func() {
+					if err := syncService.Start(context.Background()); err != nil {
+						log.Println("Could not start sync service:", err)
+					}
+				}()
 			}
-		}
-
-		var svcErr error
-		syncService, svcErr = usmsync.NewService(usmsync.ServiceConfig{
-			PeerKeyPath:      s.PeerKeyPath(),
-			TrustedPeersPath: s.TrustedPeersPath(),
-			StorageRoot:      s.Root(),
-			SyncMode:         appState.Preferences.Sync.Mode,
-			Storage:          s,
-			CatalogueMgr:     catMgr,
-		})
-		if svcErr != nil {
-			log.Println("Could not create sync service:", svcErr)
-		}
-		if syncService != nil {
-			go func() {
-				if err := syncService.Start(context.Background()); err != nil {
-					log.Println("Could not start sync service:", err)
-				}
-			}()
 		}
 	}
 

@@ -4,7 +4,7 @@ USM supports vault synchronisation between instances running on the same local n
 
 ## Overview
 
-When enabled, USM uses **mDNS** to discover other USM instances on the local network and **libp2p** (Noise-encrypted TCP streams) to transport vault data between them. Synchronisation is always user-initiated: discovery runs in the background, but no data moves until the user explicitly triggers a sync.
+When enabled, USM uses **mDNS** to discover other USM instances on the local network and **libp2p** (TCP streams secured by TLS 1.3 with a hybrid post-quantum key exchange) to transport vault data between them. Synchronisation is always user-initiated: discovery runs in the background, but no data moves until the user explicitly triggers a sync.
 
 ## Sync Modes
 
@@ -70,7 +70,7 @@ Pairing establishes mutual trust between two instances:
 
 1. **Initiator** generates a 32-byte random secret and derives a 6-character code via HKDF-SHA256 with rejection sampling (alphabet: `23456789ABCDEFGHJKMNPQRSTUVWXYZ`, no ambiguous characters). The code is displayed on screen.
 2. **Responder** enters the code on their device.
-3. Both sides compute `HMAC-SHA256(secret, nonce)` and exchange MACs over a Noise-encrypted libp2p stream (`/usm/pair/1.0`).
+3. Both sides compute `HMAC-SHA256(secret, nonce)` and exchange MACs over an encrypted libp2p stream (`/usm/pair/1.0`).
 4. If HMAC verification succeeds on both sides, each adds the other to its trust store.
 
 Pairing codes have a 60-second TTL and are single-use.
@@ -106,7 +106,25 @@ Both `.sync-staging/` and `.sync-backup/` are listed in `.gitignore`.
 
 ## Wire Protocol
 
-All messages are JSON-encoded over libp2p streams using the Noise security transport.
+All messages are JSON-encoded over libp2p streams secured by TLS 1.3.
+
+### Transport security
+
+The sync host (`internal/sync/hybrid_tls.go`) is restricted in two ways:
+
+- **TLS 1.3 is the only security transport.** Noise is not offered, because its key exchange is X25519 only.
+- **TCP is the only transport.** QUIC and the other libp2p transports perform their own handshakes, which are not checked.
+
+After every handshake, inbound and outbound, the negotiated key exchange is verified to be `X25519MLKEM768` (ML-KEM-768 combined
+with X25519). A connection negotiated with anything else is closed before libp2p can open a stream on it, so no application data
+is exchanged over it.
+
+The standard libp2p TLS protocol and handshake are used unchanged. Earlier USM versions therefore still connect, because their Go
+TLS stack offers the hybrid key exchange by default; a peer that cannot offer it is refused.
+
+Peers authenticate each other with their Ed25519 identities, which are not post-quantum. This does not expose recorded traffic,
+but an attacker with a quantum computer at the time of a connection could impersonate a peer. Pairing itself relies on
+HMAC-SHA256 over a shared secret, which is not affected.
 
 **Protocol IDs:**
 - `/usm/pair/1.0` — pairing handshake

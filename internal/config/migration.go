@@ -26,7 +26,11 @@ func (s *StorageAdapter) MigrateExistingConfig(rootPath string) error {
 	}
 
 	// Check if we already have a versioned config (to avoid duplicate migration)
-	if exists, _ := s.manager.configExists(ctx, "app-state"); exists {
+	exists, err := s.manager.configExists(ctx, "app-state")
+	if err != nil {
+		return fmt.Errorf("failed to check config existence: %w", err)
+	}
+	if exists {
 		// Already have versioned config, just create backup
 		backupPath := filepath.Join(rootPath, "usm.json.backup")
 		_ = os.Rename(oldConfigPath, backupPath)
